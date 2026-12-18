@@ -1,0 +1,51 @@
+{
+  "as_of": "2026-04-01T12:00:00.500Z",
+  "summary": {
+    "matched_manual": 0,
+    "matched_exact": 0,
+    "matched_rule_based": 2,
+    "matched_fuzzy": 0,
+    "unmatched_ours": 2,
+    "unmatched_theirs": 2
+  },
+  "matches": [
+    {
+      "kind": "rule_based",
+      "ours_id": "o-001",
+      "theirs_id": "t-101",
+      "amount_diff": "-0.01",
+      "timestamp_diff_seconds": "0.000"
+    },
+    {
+      "kind": "rule_based",
+      "ours_id": "o-002",
+      "theirs_id": "t-102",
+      "amount_diff": "0.01",
+      "timestamp_diff_seconds": "0.000"
+    }
+  ],
+  "unmatched_ours": [
+    {
+      "id": "o-003",
+      "amount": "30.00",
+      "timestamp": "2026-04-01T10:00:00.000Z"
+    },
+    {
+      "id": "o-004",
+      "amount": "40.00",
+      "timestamp": "2026-04-01T10:00:00.000Z"
+    }
+  ],
+  "unmatched_theirs": [
+    {
+      "id": "t-103",
+      "amount": "30.02",
+      "timestamp": "2026-04-01T10:00:00.000Z"
+    },
+    {
+      "id": "t-104",
+      "amount": "39.98",
+      "timestamp": "2026-04-01T10:00:00.000Z"
+    }
+  ]
+}

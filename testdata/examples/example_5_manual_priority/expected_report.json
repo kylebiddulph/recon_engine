@@ -1,0 +1,28 @@
+{
+  "as_of": "2026-04-01T23:59:59.999Z",
+  "summary": {
+    "matched_manual": 1,
+    "matched_exact": 0,
+    "matched_rule_based": 0,
+    "matched_fuzzy": 0,
+    "unmatched_ours": 0,
+    "unmatched_theirs": 1
+  },
+  "matches": [
+    {
+      "kind": "manual",
+      "ours_id": "o-001",
+      "theirs_id": "t-102",
+      "amount_diff": "-25.00",
+      "timestamp_diff_seconds": "-60.000"
+    }
+  ],
+  "unmatched_ours": [],
+  "unmatched_theirs": [
+    {
+      "id": "t-101",
+      "amount": "100.00",
+      "timestamp": "2026-04-01T10:00:00.000Z"
+    }
+  ]
+}

@@ -1,0 +1,96 @@
+{
+  "as_of": "2026-04-01T12:00:00.500Z",
+  "summary": {
+    "matched_manual": 0,
+    "matched_exact": 0,
+    "matched_rule_based": 0,
+    "matched_fuzzy": 0,
+    "unmatched_ours": 4,
+    "unmatched_theirs": 4
+  },
+  "matches": [],
+  "unmatched_ours": [
+    {
+      "id": "o-001",
+      "amount": "10.00",
+      "timestamp": "2026-04-01T10:00:00.000Z",
+      "currency": "USD",
+      "quantity": 1,
+      "price_per_share": "10.00",
+      "fx_rate": "1.000000",
+      "party_email": "alice@example.com"
+    },
+    {
+      "id": "o-002",
+      "amount": "20.00",
+      "timestamp": "2026-04-01T10:00:00.000Z",
+      "currency": "USD",
+      "quantity": 1,
+      "price_per_share": "20.00",
+      "fx_rate": "1.000000",
+      "party_email": "alice@example.com"
+    },
+    {
+      "id": "o-003",
+      "amount": "30.00",
+      "timestamp": "2026-04-01T10:00:00.000Z",
+      "currency": "USD",
+      "quantity": 1,
+      "price_per_share": "30.00",
+      "fx_rate": "1.000000",
+      "party_email": "alice@example.com"
+    },
+    {
+      "id": "o-004",
+      "amount": "40.00",
+      "timestamp": "2026-04-01T10:00:00.000Z",
+      "currency": "USD",
+      "quantity": 1,
+      "price_per_share": "40.00",
+      "fx_rate": "1.000000",
+      "party_email": "alice@example.com"
+    }
+  ],
+  "unmatched_theirs": [
+    {
+      "id": "t-101",
+      "amount": "10.00",
+      "timestamp": "2026-04-01T10:00:00.000Z",
+      "currency": "EUR",
+      "quantity": 1,
+      "price_per_share": "10.00",
+      "fx_rate": "1.000000",
+      "party_email": "alice@example.com"
+    },
+    {
+      "id": "t-102",
+      "amount": "20.00",
+      "timestamp": "2026-04-01T10:00:00.000Z",
+      "currency": "USD",
+      "quantity": 1,
+      "price_per_share": "20.00",
+      "fx_rate": "1.000000",
+      "party_email": "bob@example.com"
+    },
+    {
+      "id": "t-103",
+      "amount": "30.00",
+      "timestamp": "2026-04-01T10:00:00.500Z",
+      "currency": "EUR",
+      "quantity": 1,
+      "price_per_share": "30.00",
+      "fx_rate": "1.000000",
+      "party_email": "alice@example.com"
+    },
+    {
+      "id": "t-104",
+      "amount": "40.00",
+      "timestamp": "2026-04-01T10:00:00.500Z",
+      "currency": "USD",
+      "quantity": 1,
+      "price_per_share": "40.00",
+      "fx_rate": "1.000000",
+      "party_email": "bob@example.com"
+    }
+  ]
+}

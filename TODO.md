@@ -4,11 +4,11 @@ The goal is a deterministic CLI Kyle can explain and debug in the interview. Dis
 
 ## Handoff
 
-- **Last completed** — Main loads tolerances and all five required match settings. Go tests, vet and formatting passed. Manually verified defaults, inverted settings and rejection of an unknown field.
-- **Next** — Decide how to handle manual pins that reference missing records, records after the cutoff or records already pinned.
+- **Last completed** — Moved the four strategies and their shared result into internal/engine/matcher. The private matchingStrategy interface lives in internal/engine/matcher.go. All 12 example outcomes were unchanged. Only example 4 fails while fuzzy matching is pending. Vet and formatting passed.
+- **Next** — Review the engine and its assumptions, including the first available candidate in input order. Then move to report generation.
 - **Confirmed** — Input timestamps are always UTC. Parse them for comparisons and preserve fractional seconds. No explicit UTC conversion is needed.
 - **Open findings** — Valid files currently produce a count summary and exit 1. Replace that temporary branch when wiring the engine and report. The CLI requires `--as-of` and `--output` but does not yet parse the cutoff or write a report.
-- **ADR discussion** — ADR-0001 still describes a configuration flag and an identity field list. The agreed design uses embedded settings and named booleans.
+- **ADR discussion** — ADR-0001 still describes a configuration flag and an identity field list. The agreed design uses embedded settings and named booleans. Record valid, non-conflicting pins in ADR-0003 after wording review.
 
 ## 1. Models
 
@@ -27,20 +27,28 @@ The goal is a deterministic CLI Kyle can explain and debug in the interview. Dis
 - [x] Review complexity and document in-memory CSV reading, row rejection and fatal errors.
 - [x] Apply ADR-0003 A2 in `readRows`. Remove special truncation checks and treat malformed final records like any other malformed record.
 - [ ] Test reordered headers, quoted fields, header-only manual input, partial extended columns, malformed rows, final records with and without a newline, and issue ordering.
-- [ ] Copy the four supplied examples into `testdata/examples/` and verify their inputs load without issues.
+- [x] Copy the supplied `example_4_fuzzy_memo` into `testdata/examples/` and verify its inputs load without issues.
 - [ ] Review ingestion and check ADR coverage.
 
 ## 3. Reconciliation
 
+Keep `Reconcile` as the public entry point. Filter both sides, then run the strategies from internal/engine/matcher in priority order and collect unmatched records. Build the result once at the end.
+
 - [x] Load and validate amount and time tolerances from embedded `internal/config/config.json` in main. Edit and rebuild to change them.
 - [x] Add `required_matches` booleans. Default `currency` and `party_email` to true and `quantity`, `price_per_share` and `fx_rate` to false.
-- [ ] Require equality for enabled fields in exact and rule-based matching when both records are extended. Manual pins bypass these checks.
-- [ ] Agree on threshold values, invalid pins and candidate tie-breaking. Revisit ADR-0003 on contention. Keep matching rules in Go.
-- [ ] Define the result and filter both sides by timestamp <= as-of before matching.
-- [ ] Apply valid manual pins first, even when automatic rules disagree.
-- [ ] Apply exact matching across remaining records, then rule-based matching. Ignore memo in both tiers.
-- [ ] Consume each record at most once, choose candidates deterministically and collect unmatched records on both sides.
-- [ ] Test priority, conflicting candidates, cutoff and tolerance boundaries, extended fields and repeatability.
+- [x] Require equality for enabled fields in exact and rule-based matching when both records are extended. Manual pins bypass these checks.
+- [ ] Agree on threshold values and candidate tie-breaking. Revisit ADR-0003 on contention. Keep matching rules in Go.
+- [x] Define MatchKind, Match and Result using the existing Record type.
+- [x] Filter both sides by timestamp <= as-of before matching.
+- [x] Apply manual pins first when both records are eligible. Otherwise leave any eligible record available for automatic matching.
+- [x] Apply exact matching across remaining records, ignoring memo.
+- [x] Run manual and exact strategies in priority order through the private matcher interface.
+- [x] Apply rule-based matching after exact matching, ignoring memo.
+- [x] Consume each record at most once, choose candidates deterministically and collect unmatched records on both sides.
+- [x] Run examples 1–3 through ingestion and Reconcile and compare classifications with the expected reports.
+- [x] Verify exact priority over a rule-based candidate in `example_6_exact_priority`.
+- [x] Verify manual priority over an available exact match in example 5.
+- [x] Verify cutoff and tolerance boundaries, currency and email mismatches, candidate contention and manual pins across the cutoff in examples 7–11 and 13. Repeat the fixture tests to check determinism.
 - [ ] Review the engine and check pivotal decisions against the ADRs.
 
 ## 4. CLI and report
@@ -53,7 +61,7 @@ The goal is a deterministic CLI Kyle can explain and debug in the interview. Dis
 - [ ] Sort matches by tier priority then ours ID and unmatched rows by ID.
 - [ ] Check unmatched output against examples 2 and 3. They omit memo, preserve timestamp text and use numeric quantity where present.
 - [ ] Provide a readable CLI view.
-- [ ] Run the built CLI twice from fresh directories. Compare parsed JSON including array order against examples 1–3. For example 4, verify exact and rule-based pairs and expect the bonus pair to remain unmatched until fuzzy matching exists.
+- [ ] Run the built CLI twice from fresh directories. Compare parsed JSON including array order against examples 1–3. For the supplied fuzzy example, verify exact and rule-based pairs and expect the bonus pair to remain unmatched until fuzzy matching exists.
 
 ## 5. Submission
 

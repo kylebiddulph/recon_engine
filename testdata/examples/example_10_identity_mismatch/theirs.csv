@@ -1,0 +1,5 @@
+id,amount,timestamp,memo,currency,quantity,price_per_share,fx_rate,party_email
+t-101,10.00,2026-04-01T10:00:00.000Z,,EUR,1,10.00,1.000000,alice@example.com
+t-102,20.00,2026-04-01T10:00:00.000Z,,USD,1,20.00,1.000000,bob@example.com
+t-103,30.00,2026-04-01T10:00:00.500Z,,EUR,1,30.00,1.000000,alice@example.com
+t-104,40.00,2026-04-01T10:00:00.500Z,,USD,1,40.00,1.000000,bob@example.com
