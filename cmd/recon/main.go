@@ -5,8 +5,10 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"time"
 
 	"github.com/kylebiddulph/recon_engine/internal/config"
+	"github.com/kylebiddulph/recon_engine/internal/engine"
 	"github.com/kylebiddulph/recon_engine/internal/ingest"
 )
 
@@ -14,7 +16,7 @@ type params struct {
 	oursPath   string
 	theirsPath string
 	manualPath string
-	asOf       string
+	asOf       time.Time
 	outputPath string
 }
 
@@ -36,9 +38,11 @@ func main() {
 		os.Exit(1)
 	}
 
-	fmt.Fprintf(os.Stderr, "Loaded %d of ours, %d of theirs and %d manual pins.\n", len(ours), len(theirs), len(pins))
-	fmt.Fprintf(os.Stderr, "Tolerances: amount %s, time %s. Reconciliation is not implemented yet.\n", settings.AmountTolerance, settings.TimeTolerance)
-	os.Exit(1)
+	result := engine.Reconcile(ours, theirs, pins, p.asOf, settings)
+
+	// TODO: write result to p.outputPath as report JSON
+	fmt.Fprintf(os.Stderr, "Matched %d, unmatched ours %d, unmatched theirs %d\n",
+		len(result.Matches), len(result.UnmatchedOurs), len(result.UnmatchedTheirs))
 }
 
 func parseArgs() params {
@@ -47,19 +51,27 @@ func parseArgs() params {
 		os.Exit(2)
 	}
 
-	var params params
+	var p params
+	var asOfRaw string
 	flags := flag.NewFlagSet("recon run", flag.ExitOnError)
-	flags.StringVar(&params.oursPath, "ours", "", "Our transactions CSV")
-	flags.StringVar(&params.theirsPath, "theirs", "", "Counterparty transactions CSV")
-	flags.StringVar(&params.manualPath, "manual", "", "Manual matches CSV")
-	flags.StringVar(&params.asOf, "as-of", "", "Reconciliation cutoff in UTC")
-	flags.StringVar(&params.outputPath, "output", "", "Report JSON file")
+	flags.StringVar(&p.oursPath, "ours", "", "Our transactions CSV")
+	flags.StringVar(&p.theirsPath, "theirs", "", "Counterparty transactions CSV")
+	flags.StringVar(&p.manualPath, "manual", "", "Manual matches CSV")
+	flags.StringVar(&asOfRaw, "as-of", "", "Reconciliation cutoff in UTC")
+	flags.StringVar(&p.outputPath, "output", "", "Report JSON file")
 	flags.Parse(os.Args[2:])
 
-	if params.oursPath == "" || params.theirsPath == "" || params.manualPath == "" || params.asOf == "" || params.outputPath == "" {
+	if p.oursPath == "" || p.theirsPath == "" || p.manualPath == "" || asOfRaw == "" || p.outputPath == "" {
 		flags.Usage()
 		os.Exit(2)
 	}
 
-	return params
+	asOf, err := time.Parse(time.RFC3339Nano, asOfRaw)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "invalid --as-of: %v\n", err)
+		os.Exit(2)
+	}
+	p.asOf = asOf
+
+	return p
 }
