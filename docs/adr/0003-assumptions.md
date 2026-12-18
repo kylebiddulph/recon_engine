@@ -36,6 +36,14 @@ The brief and examples leave some behaviour unspecified. Where we choose not to 
 
 **If broken** — Follow [ADR-0002](0002-ingest-and-validation.md#validation-and-failure-handling). Report every identifiable invalid row across all three files, then exit non-zero without producing a report.
 
+### A5. Extended fields in automatic matches
+
+**Assumption** — When both records have extended fields, exact and rule-based matches require equal currency and party email by default. They ignore quantity, price per share and FX rate. Manual pins bypass these checks.
+
+**Why** — In example 3, one pair has identical amounts and timestamps but different currencies and emails. It stays unmatched. Another pair matches despite different FX rates.
+
+**If broken** — These defaults may pair unrelated records or miss valid matches. To change which fields must agree, edit `required_matches` in `config.json` and rebuild.
+
 ## Consequences
 - Every assumption is restated in the README, under the limits section.
 - A hidden scenario that breaks an assumption is a known limit to explain, not a bug to hunt.

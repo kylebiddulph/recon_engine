@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/kylebiddulph/recon_engine/internal/config"
 	"github.com/kylebiddulph/recon_engine/internal/ingest"
 )
 
@@ -20,6 +21,12 @@ type params struct {
 func main() {
 	p := parseArgs()
 
+	settings, err := config.Load()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "config:", err)
+		os.Exit(1)
+	}
+
 	// Check all three files so the operator can fix errors in one pass.
 	ours, oursErr := ingest.ParseRecords(p.oursPath)
 	theirs, theirsErr := ingest.ParseRecords(p.theirsPath)
@@ -29,7 +36,8 @@ func main() {
 		os.Exit(1)
 	}
 
-	fmt.Fprintf(os.Stderr, "Loaded %d of ours, %d of theirs and %d manual pins. Reconciliation is not implemented yet.\n", len(ours), len(theirs), len(pins))
+	fmt.Fprintf(os.Stderr, "Loaded %d of ours, %d of theirs and %d manual pins.\n", len(ours), len(theirs), len(pins))
+	fmt.Fprintf(os.Stderr, "Tolerances: amount %s, time %s. Reconciliation is not implemented yet.\n", settings.AmountTolerance, settings.TimeTolerance)
 	os.Exit(1)
 }
 

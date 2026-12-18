@@ -4,11 +4,11 @@ The goal is a deterministic CLI Kyle can explain and debug in the interview. Dis
 
 ## Handoff
 
-- **Last completed** — Inlined input loading in `main`. The CLI test verifies that errors across all three files appear on stderr in order, with exit code 1 and no report. All five tests, build, vet and formatting checks passed.
-- **Next** — Kyle's final review of the ingestion code and tests before the first commit.
+- **Last completed** — Main loads tolerances and all five required match settings. Go tests, vet and formatting passed. Manually verified defaults, inverted settings and rejection of an unknown field.
+- **Next** — Decide how to handle manual pins that reference missing records, records after the cutoff or records already pinned.
 - **Confirmed** — Input timestamps are always UTC. Parse them for comparisons and preserve fractional seconds. No explicit UTC conversion is needed.
 - **Open findings** — Valid files currently produce a count summary and exit 1. Replace that temporary branch when wiring the engine and report. The CLI requires `--as-of` and `--output` but does not yet parse the cutoff or write a report.
-- **ADR discussion** — ADR-0001 still commits to JSON configuration.
+- **ADR discussion** — ADR-0001 still describes a configuration flag and an identity field list. The agreed design uses embedded settings and named booleans.
 
 ## 1. Models
 
@@ -32,7 +32,10 @@ The goal is a deterministic CLI Kyle can explain and debug in the interview. Dis
 
 ## 3. Reconciliation
 
-- [ ] Agree on tolerances, extended identity checks, invalid pins and candidate tie-breaking. Revisit ADR-0003 on contention. Keep rules in Go initially.
+- [x] Load and validate amount and time tolerances from embedded `internal/config/config.json` in main. Edit and rebuild to change them.
+- [x] Add `required_matches` booleans. Default `currency` and `party_email` to true and `quantity`, `price_per_share` and `fx_rate` to false.
+- [ ] Require equality for enabled fields in exact and rule-based matching when both records are extended. Manual pins bypass these checks.
+- [ ] Agree on threshold values, invalid pins and candidate tie-breaking. Revisit ADR-0003 on contention. Keep matching rules in Go.
 - [ ] Define the result and filter both sides by timestamp <= as-of before matching.
 - [ ] Apply valid manual pins first, even when automatic rules disagree.
 - [ ] Apply exact matching across remaining records, then rule-based matching. Ignore memo in both tiers.
@@ -44,6 +47,7 @@ The goal is a deterministic CLI Kyle can explain and debug in the interview. Dis
 
 - [x] Accept the five required `recon run` flags and load all three CSVs.
 - [x] Verify that errors across all three files are reported together and the CLI exits non-zero without writing a report.
+- [ ] Pass the loaded matching configuration to the engine.
 - [ ] Parse the cutoff, call the engine and write the report to `--output`. Exit 0 on success.
 - [ ] Produce the required JSON with all six counts and empty arrays. Format signed ours-minus-theirs differences to two decimal places for money and three for seconds.
 - [ ] Sort matches by tier priority then ours ID and unmatched rows by ID.
@@ -60,4 +64,4 @@ The goal is a deterministic CLI Kyle can explain and debug in the interview. Dis
 
 ## Optional after the CLI works
 
-Consider a read-only web view, fuzzy matching, configuration overrides or fuzz tests only if time permits. The brief gives no FX conversion formula. Leave conversion out unless clarified.
+Consider a read-only web view, fuzzy matching or fuzz tests only if time permits. The brief gives no FX conversion formula. Leave conversion out unless clarified.

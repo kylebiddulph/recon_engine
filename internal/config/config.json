@@ -1,0 +1,11 @@
+{
+  "amount_tolerance": "0.01",
+  "time_tolerance": "1s",
+  "required_matches": {
+    "currency": true,
+    "party_email": true,
+    "quantity": false,
+    "price_per_share": false,
+    "fx_rate": false
+  }
+}
