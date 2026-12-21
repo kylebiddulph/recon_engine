@@ -1,7 +1,6 @@
 package ingest
 
 import (
-	"bytes"
 	"encoding/csv"
 	"errors"
 	"fmt"
@@ -11,46 +10,70 @@ import (
 	"strings"
 )
 
-// readCSV checks the header before reading the rows. An invalid header
-// stops this file because the remaining fields cannot be mapped reliably.
-func readCSV(path string, expectedColumns columns) (*csvFile, error) {
-	contents, err := os.ReadFile(path)
+// readCSV converts rows as it reads them and collects errors in source order
+// for rows the CSV reader can identify. Any error prevents partial results.
+func readCSV[T any](
+	path string,
+	expectedColumns columnRequirements,
+	parseRow func(csvHeader, []string) (T, error),
+) ([]T, error) {
+	file, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}
+	defer file.Close()
 
-	// Some spreadsheet applications prefix the first column with a UTF-8 BOM.
-	contents = bytes.TrimPrefix(contents, []byte("\ufeff"))
-	reader := csv.NewReader(bytes.NewReader(contents))
-
+	reader := csv.NewReader(file)
 	header, err := readHeader(reader, expectedColumns)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 
-	rows, err := readRows(reader)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
+	// The converters keep individual values, never the fields slice.
+	reader.ReuseRecord = true
+	var records []T
+	var rowErrors []error
+
+	for {
+		fields, err := reader.Read()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			var parseError *csv.ParseError
+			if !errors.As(err, &parseError) {
+				rowErrors = append(rowErrors, fmt.Errorf("%s: %w", path, err))
+				break
+			}
+
+			rowErrors = append(rowErrors, fmt.Errorf("%s: line %d: %w", path, parseError.StartLine, parseError.Err))
+			continue
+		}
+
+		record, err := parseRow(header, fields)
+		if err != nil {
+			line, _ := reader.FieldPos(0)
+			rowErrors = append(rowErrors, fmt.Errorf("%s: line %d: %w", path, line, err))
+			continue
+		}
+		records = append(records, record)
 	}
 
-	return &csvFile{
-		header: header,
-		rows:   rows,
-	}, nil
+	if len(rowErrors) > 0 {
+		return nil, errors.Join(rowErrors...)
+	}
+	return records, nil
 }
 
 // readHeader checks the CSV format, indexes recognised names and verifies
 // that the columns form a supported input shape before any rows are read.
-func readHeader(reader *csv.Reader, expectedColumns columns) (csvHeader, error) {
+func readHeader(reader *csv.Reader, expectedColumns columnRequirements) (csvHeader, error) {
 	header, err := reader.Read()
 	if err == io.EOF {
 		return csvHeader{}, errors.New("file is empty")
 	}
 	if err != nil {
 		return csvHeader{}, fmt.Errorf("header is not valid CSV: %w", err)
-	}
-	if len(header) == 1 && strings.ContainsAny(header[0], ";\t|") {
-		return csvHeader{}, fmt.Errorf("header %q is not comma-separated", header[0])
 	}
 
 	columnIndexes, err := indexColumns(header, expectedColumns)
@@ -69,27 +92,29 @@ func readHeader(reader *csv.Reader, expectedColumns columns) (csvHeader, error) 
 	}, nil
 }
 
-// indexColumns allows columns in any order. Ignored columns still count
-// towards the number of fields expected in each row.
-func indexColumns(header []string, expectedColumns columns) (map[string]int, error) {
-	columnIndexes := make(map[string]int)
-
+// Check every name for duplicates before dropping unknown columns.
+// Keep the original positions so they still refer to the CSV fields.
+func indexColumns(header []string, expectedColumns columnRequirements) (map[string]int, error) {
+	columnIndexes := make(map[string]int, len(header))
 	for index, name := range header {
 		name = strings.TrimSpace(name)
-		if !slices.Contains(expectedColumns.required, name) && !slices.Contains(expectedColumns.optional, name) {
-			continue
-		}
 		if _, duplicate := columnIndexes[name]; duplicate {
 			return nil, fmt.Errorf("column %q appears twice", name)
 		}
 		columnIndexes[name] = index
+	}
+
+	for name := range columnIndexes {
+		if !slices.Contains(expectedColumns.required, name) && !slices.Contains(expectedColumns.extended, name) {
+			delete(columnIndexes, name)
+		}
 	}
 	return columnIndexes, nil
 }
 
 // validateColumns requires every core field and either all or none of the extended fields.
 // It reports whether the file has the complete extended group.
-func validateColumns(columnIndexes map[string]int, expectedColumns columns) (bool, error) {
+func validateColumns(columnIndexes map[string]int, expectedColumns columnRequirements) (bool, error) {
 	for _, name := range expectedColumns.required {
 		if _, present := columnIndexes[name]; !present {
 			return false, fmt.Errorf("missing column %q", name)
@@ -97,12 +122,12 @@ func validateColumns(columnIndexes map[string]int, expectedColumns columns) (boo
 	}
 
 	var missing []string
-	for _, name := range expectedColumns.optional {
+	for _, name := range expectedColumns.extended {
 		if _, present := columnIndexes[name]; !present {
 			missing = append(missing, name)
 		}
 	}
-	if len(missing) == len(expectedColumns.optional) {
+	if len(missing) == len(expectedColumns.extended) {
 		return false, nil
 	}
 	if len(missing) > 0 {
@@ -112,39 +137,6 @@ func validateColumns(columnIndexes map[string]int, expectedColumns columns) (boo
 	return true, nil
 }
 
-// readRows keeps each record's starting line, including for multiline fields.
-// The CSV reader checks field counts against the header and resumes after
-// recoverable errors so later rows can still be validated.
-func readRows(reader *csv.Reader) ([]row, error) {
-	var rows []row
-
-	for {
-		fields, err := reader.Read()
-		if err == io.EOF {
-			return rows, nil
-		}
-		if err != nil {
-			var parseError *csv.ParseError
-			if !errors.As(err, &parseError) {
-				return nil, err
-			}
-			rows = append(rows, row{
-				line:     parseError.StartLine,
-				csvError: parseError.Err,
-			})
-			continue
-		}
-
-		line, _ := reader.FieldPos(0)
-		rows = append(rows, row{line: line, fields: fields})
-	}
-}
-
-// fieldValue returns an empty string for an absent optional column.
-func (file *csvFile) fieldValue(currentRow row, columnName string) string {
-	index, present := file.header.columnIndexes[columnName]
-	if !present {
-		return ""
-	}
-	return currentRow.fields[index]
+func (header csvHeader) fieldValue(fields []string, columnName string) string {
+	return fields[header.columnIndexes[columnName]]
 }

@@ -31,8 +31,9 @@ type RequiredMatches struct {
 	FXRate        bool `json:"fx_rate"`
 }
 
-// Load parses the config.json embedded at build time. Both tolerances are required.
-// Invalid JSON, unknown fields and negative or malformed values return an error.
+// Load reads rules embedded at build time so the working directory cannot
+// affect matching. It rejects invalid JSON, unknown fields and missing,
+// malformed or negative tolerances before reconciliation starts.
 func Load() (Config, error) {
 	var settings struct {
 		Amount          string          `json:"amount_tolerance"`

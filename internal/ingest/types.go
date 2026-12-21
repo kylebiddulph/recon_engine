@@ -1,24 +1,12 @@
 package ingest
 
-// columns describes the expected names for one input format.
-// Optional columns must appear together.
-type columns struct {
+// Extended columns must appear together or not at all.
+type columnRequirements struct {
 	required []string
-	optional []string
+	extended []string
 }
 
-type csvFile struct {
-	header csvHeader
-	rows   []row
-}
 type csvHeader struct {
 	columnIndexes      map[string]int
 	hasExtendedColumns bool
-}
-
-// A malformed row keeps its place so CSV and field errors stay in source order.
-type row struct {
-	line     int
-	fields   []string
-	csvError error
 }

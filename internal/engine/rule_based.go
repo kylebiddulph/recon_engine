@@ -10,27 +10,16 @@ type ruleBasedMatcher struct {
 	settings config.Config
 }
 
-// match pairs each record in ours with the first available candidate in theirs
-// that meets both inclusive tolerances and the required extended field checks.
-func (rules ruleBasedMatcher) match(ours, theirs []model.Record) matchResult {
-	findCandidate := func(ourRecord model.Record, used []bool) int {
-		earliest := ourRecord.Timestamp.Add(-rules.settings.TimeTolerance)
-		latest := ourRecord.Timestamp.Add(rules.settings.TimeTolerance)
-
-		for position, theirRecord := range theirs {
-			if used[position] || theirRecord.Timestamp.Before(earliest) || theirRecord.Timestamp.After(latest) {
-				continue
-			}
-			amountDifference := ourRecord.Amount.Sub(theirRecord.Amount).Abs()
-			if amountDifference.Cmp(rules.settings.AmountTolerance) > 0 {
-				continue
-			}
-			if requiredFieldsMatch(ourRecord.Extended, theirRecord.Extended, rules.settings.RequiredMatches) {
-				return position
-			}
+func (rules ruleBasedMatcher) match(ours, theirs []model.Record) model.Result {
+	withinTolerances := func(ourRecord, theirRecord *model.Record) bool {
+		timeDifference := ourRecord.Timestamp.Sub(theirRecord.Timestamp).Abs()
+		if timeDifference > rules.settings.TimeTolerance {
+			return false
 		}
-		return -1
+
+		amountDifference := ourRecord.Amount.Sub(theirRecord.Amount).Abs()
+		return amountDifference.Cmp(rules.settings.AmountTolerance) <= 0
 	}
 
-	return matchAutomatic(ours, theirs, model.MatchRuleBased, findCandidate)
+	return matchAutomatic(ours, theirs, model.MatchRuleBased, rules.settings.RequiredMatches, withinTolerances)
 }

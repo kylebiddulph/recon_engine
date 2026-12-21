@@ -10,18 +10,20 @@ import (
 	"github.com/kylebiddulph/recon_engine/internal/config"
 	"github.com/kylebiddulph/recon_engine/internal/engine"
 	"github.com/kylebiddulph/recon_engine/internal/ingest"
+	"github.com/kylebiddulph/recon_engine/internal/report"
 )
 
 type params struct {
-	oursPath   string
-	theirsPath string
-	manualPath string
-	asOf       time.Time
-	outputPath string
+	oursPath     string
+	theirsPath   string
+	manualPath   string
+	asOf         time.Time
+	originalAsOf string
+	outputPath   string
 }
 
 func main() {
-	p := parseArgs()
+	args := parseArgs()
 
 	settings, err := config.Load()
 	if err != nil {
@@ -30,19 +32,20 @@ func main() {
 	}
 
 	// Check all three files so the operator can fix errors in one pass.
-	ours, oursErr := ingest.ParseRecords(p.oursPath)
-	theirs, theirsErr := ingest.ParseRecords(p.theirsPath)
-	pins, manualErr := ingest.ParseManualEntries(p.manualPath)
+	ours, oursErr := ingest.ParseRecords(args.oursPath)
+	theirs, theirsErr := ingest.ParseRecords(args.theirsPath)
+	pins, manualErr := ingest.ParseManualEntries(args.manualPath)
 	if err := errors.Join(oursErr, theirsErr, manualErr); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 
-	result := engine.Reconcile(ours, theirs, pins, p.asOf, settings)
+	result := engine.Reconcile(ours, theirs, pins, args.asOf, settings)
 
-	// TODO: write result to p.outputPath as report JSON
-	fmt.Fprintf(os.Stderr, "Matched %d, unmatched ours %d, unmatched theirs %d\n",
-		len(result.Matches), len(result.UnmatchedOurs), len(result.UnmatchedTheirs))
+	if err := report.GenerateReport(result, args.originalAsOf, args.outputPath); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 }
 
 func parseArgs() params {
@@ -51,27 +54,26 @@ func parseArgs() params {
 		os.Exit(2)
 	}
 
-	var p params
-	var asOfRaw string
+	var args params
 	flags := flag.NewFlagSet("recon run", flag.ExitOnError)
-	flags.StringVar(&p.oursPath, "ours", "", "Our transactions CSV")
-	flags.StringVar(&p.theirsPath, "theirs", "", "Counterparty transactions CSV")
-	flags.StringVar(&p.manualPath, "manual", "", "Manual matches CSV")
-	flags.StringVar(&asOfRaw, "as-of", "", "Reconciliation cutoff in UTC")
-	flags.StringVar(&p.outputPath, "output", "", "Report JSON file")
+	flags.StringVar(&args.oursPath, "ours", "", "Our transactions CSV")
+	flags.StringVar(&args.theirsPath, "theirs", "", "Counterparty transactions CSV")
+	flags.StringVar(&args.manualPath, "manual", "", "Manual matches CSV")
+	flags.StringVar(&args.originalAsOf, "as-of", "", "Reconciliation cutoff in UTC")
+	flags.StringVar(&args.outputPath, "output", "", "Report JSON file")
 	flags.Parse(os.Args[2:])
 
-	if p.oursPath == "" || p.theirsPath == "" || p.manualPath == "" || asOfRaw == "" || p.outputPath == "" {
+	if flags.NArg() != 0 || args.oursPath == "" || args.theirsPath == "" || args.manualPath == "" || args.originalAsOf == "" || args.outputPath == "" {
 		flags.Usage()
 		os.Exit(2)
 	}
 
-	asOf, err := time.Parse(time.RFC3339Nano, asOfRaw)
+	asOf, err := time.Parse(time.RFC3339Nano, args.originalAsOf)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "invalid --as-of: %v\n", err)
 		os.Exit(2)
 	}
-	p.asOf = asOf
+	args.asOf = asOf
 
-	return p
+	return args
 }

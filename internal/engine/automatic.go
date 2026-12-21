@@ -7,27 +7,47 @@ import (
 
 // matchAutomatic pairs each ours record with the first available candidate
 // and collects the rest as unmatched on both sides.
-func matchAutomatic(ours, theirs []model.Record, kind model.MatchKind, findCandidate func(model.Record, []bool) int) matchResult {
-	var result matchResult
+func matchAutomatic(
+	ours, theirs []model.Record,
+	kind model.MatchKind,
+	required config.RequiredMatches,
+	matches func(ourRecord, theirRecord *model.Record) bool,
+) model.Result {
+	var result model.Result
 	used := make([]bool, len(theirs))
-	for _, record := range ours {
-		position := findCandidate(record, used)
-		if position == -1 {
-			result.unmatchedOurs = append(result.unmatchedOurs, record)
-			continue
-		}
 
-		used[position] = true
-		result.matches = append(result.matches, model.Match{
-			Kind:   kind,
-			Ours:   record,
-			Theirs: theirs[position],
-		})
+	for ourIndex := range ours {
+		ourRecord := &ours[ourIndex]
+		matched := false
+		for theirIndex := range theirs {
+			if used[theirIndex] {
+				continue
+			}
+			theirRecord := &theirs[theirIndex]
+			if !matches(ourRecord, theirRecord) {
+				continue
+			}
+			if !requiredFieldsMatch(ourRecord.Extended, theirRecord.Extended, required) {
+				continue
+			}
+
+			result.Matches = append(result.Matches, model.Match{
+				Kind:   kind,
+				Ours:   *ourRecord,
+				Theirs: *theirRecord,
+			})
+			used[theirIndex] = true
+			matched = true
+			break
+		}
+		if !matched {
+			result.UnmatchedOurs = append(result.UnmatchedOurs, *ourRecord)
+		}
 	}
 
 	for position, record := range theirs {
 		if !used[position] {
-			result.unmatchedTheirs = append(result.unmatchedTheirs, record)
+			result.UnmatchedTheirs = append(result.UnmatchedTheirs, record)
 		}
 	}
 	return result

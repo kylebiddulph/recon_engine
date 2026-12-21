@@ -6,15 +6,15 @@ import (
 	"github.com/shopspring/decimal"
 )
 
-// Record is a transaction from either input file.
+// Record is a transaction from either input file. IDs are unique within
+// each file but may repeat across files. Amounts are exact decimals.
+// Input timestamps are assumed to be in UTC.
 type Record struct {
 	ID                string
 	Amount            decimal.Decimal
-	Timestamp         time.Time // UTC
+	Timestamp         time.Time
 	OriginalTimestamp string    // Preserves formatting for unmatched records.
-	Memo              string
 	Extended          *Extended // Nil for core-only files.
-	Line              int       // First CSV line of this record.
 }
 
 // Extended groups the optional columns supplied together.

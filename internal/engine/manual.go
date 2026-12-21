@@ -11,9 +11,9 @@ type manualMatcher struct {
 // consumed and neither record is available to later pins or automatic tiers.
 // A pin referencing a missing or already-consumed ID is skipped. No tolerance
 // or field checks apply.
-func (manual manualMatcher) match(ours, theirs []model.Record) matchResult {
+func (manual manualMatcher) match(ours, theirs []model.Record) model.Result {
 	if len(manual.pins) == 0 {
-		return matchResult{unmatchedOurs: ours, unmatchedTheirs: theirs}
+		return model.Result{UnmatchedOurs: ours, UnmatchedTheirs: theirs}
 	}
 
 	ourIndex := indexByID(ours)
@@ -36,10 +36,10 @@ func (manual manualMatcher) match(ours, theirs []model.Record) matchResult {
 		delete(theirIndex, pin.TheirsID)
 	}
 
-	return matchResult{
-		matches:         matches,
-		unmatchedOurs:   remainingRecords(ours, ourIndex),
-		unmatchedTheirs: remainingRecords(theirs, theirIndex),
+	return model.Result{
+		Matches:         matches,
+		UnmatchedOurs:   remainingRecords(ours, ourIndex),
+		UnmatchedTheirs: remainingRecords(theirs, theirIndex),
 	}
 }
 

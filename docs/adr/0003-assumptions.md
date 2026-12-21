@@ -44,6 +44,14 @@ The brief and examples leave some behaviour unspecified. Where we choose not to 
 
 **If broken** — These defaults may pair unrelated records or miss valid matches. To change which fields must agree, edit `required_matches` in `config.json` and rebuild.
 
+### A6. Timestamp precision
+
+**Assumption** — Input timestamps and the reconciliation cutoff are UTC timestamps with no more than nine fractional digits.
+
+**Why** — Go represents timestamps to nanosecond precision. Within this limit, the engine can compare instants without losing fractional precision.
+
+**If broken** — Go truncates fractional digits after the ninth. A transaction just after the cutoff may be included, or distinct instants may compare equal.
+
 ## Consequences
 - Every assumption is restated in the README, under the limits section.
 - A hidden scenario that breaks an assumption is a known limit to explain, not a bug to hunt.
