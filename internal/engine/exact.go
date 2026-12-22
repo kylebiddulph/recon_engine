@@ -5,7 +5,6 @@ import (
 	"github.com/kylebiddulph/recon_engine/internal/model"
 )
 
-// exactMatcher requires equal amounts and timestamps.
 type exactMatcher struct {
 	requiredMatches config.RequiredMatches
 }

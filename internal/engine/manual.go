@@ -2,7 +2,6 @@ package engine
 
 import "github.com/kylebiddulph/recon_engine/internal/model"
 
-// manualMatcher pairs records according to operator pins.
 type manualMatcher struct {
 	pins []model.ManualPin
 }

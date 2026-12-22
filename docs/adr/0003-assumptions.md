@@ -1,57 +1,37 @@
-# ADR-0003: Assumptions
+# ADR-0003: Assumptions and matching policy
 
-**Status:** Accepted · 2026-12-16 · living record: add entries as they are agreed
+**Status:** Accepted
 
-## Context
-The brief and examples leave some behaviour unspecified. Where we choose not to handle a case, we state it as a hard assumption. That makes our limits explicit and defensible, in line with the brief's "be honest about its limits".
+## A1. Candidate contention
 
-## Assumptions
+Within each automatic pass, visit our records in input order and take the first unused qualifying record in the other file. Sorting happens after selection so display order cannot change a pairing. This greedy rule is deterministic for fixed inputs, but reordering rows can change the result. It does not guarantee the closest pairing or the most matches.
 
-### A1. No one-to-many contention
-**Assumption:** within a tier, each record has at most one candidate on the other side.
-**Why:** it keeps the engine simple to build, test and explain. Searching for the best overall pairing is a different problem from the one the examples show.
-**If broken:** the engine still produces a deterministic result using a simple fixed tie-break rule, to be chosen in the engine design. It does not look for the best overall pairing, so some records may end up unmatched when a better assignment existed.
+## A2. Input files are ready for processing
 
-### A2. Input files are ready for processing
+The caller supplies three complete UTF-8 CSV files without a byte order mark. The reader does not strip a byte order mark or verify delivery. A truncated file that ends on a valid record can pass validation.
 
-**Assumption** — The caller supplies three complete CSV files when invoking `recon run`.
+## A3. Transaction IDs are unique within each file
 
-**Why** — The CLI receives file paths. The caller handles file delivery, and CSV syntax alone cannot reliably establish whether a transfer finished.
+The same ID can appear on opposite sides. Within a side, the engine relies on unique IDs rather than counting occurrences. A repeated ID makes manual lookup ambiguous.
 
-**If broken** — Normal file reading and CSV validation still apply. A partial file that ends on a valid record can pass validation, leaving missing transactions undetected.
+## A4. Reconciliation requires valid inputs
 
-### A3. Transaction IDs are unique within each file
+A missing row can change other matches. Reject the entire run on any detected input error rather than silently dropping records. [ADR-0002](0002-ingest-and-validation.md#validation-and-failure-handling) describes which errors the CLI reports.
 
-**Assumption** — Each transaction ID appears at most once in its own file. Each side uses its own IDs.
+## A5. Extended fields in automatic matches
 
-**Why** — The assignment guarantees uniqueness within each file. Ingestion can convert rows independently without first counting IDs.
+[Example 3](../../testdata/examples/example_3_multi_party_currency/) leaves a pair with different currencies and emails unmatched but accepts a pair with different FX rates. The default policy therefore requires equal currency and party email when both records are extended. Comparisons are case-sensitive. Quantity, price per share and FX rate need not agree. If either record has only core fields, skip extended comparisons.
 
-**If broken** — Ingestion accepts each otherwise valid row. A manual pin referencing a repeated ID would be ambiguous.
+## A6. Timestamp precision
 
-### A4. Reconciliation requires valid inputs
+The caller supplies UTC timestamps with at most nine fractional digits. Go compares instants at nanosecond precision. It truncates further digits, which can turn distinct timestamps into an exact match or include a record just beyond the cutoff.
 
-**Assumption** — The caller supplies transaction and manual records in the documented formats. A run with a detected input error cannot produce a complete reconciliation.
+## A7. Manual pins reference distinct, existing records
 
-**Why** — The assignment gives no policy for malformed rows. A missing transaction or manual instruction can change the result for other records. Checking all three files lets the operator correct multiple rows in one pass.
+Each pin must identify one record on each side in the full inputs. No ID may appear twice on its own side of the pins. The CLI checks for empty IDs but does not validate references or conflicts. The engine skips a pin if either record is unavailable.
 
-**If broken** — Follow [ADR-0002](0002-ingest-and-validation.md#validation-and-failure-handling). Report every identifiable invalid row across all three files, then exit non-zero without producing a report.
+Apply the cutoff before pins. A pin consumes both records only when both are eligible. Otherwise the eligible partner remains available for automatic matching. A valid manual pairing overrides amount, time and extended-field differences.
 
-### A5. Extended fields in automatic matches
+## A8. Output is separate from input
 
-**Assumption** — When both records have extended fields, exact and rule-based matches require equal currency and party email by default. They ignore quantity, price per share and FX rate. Manual pins bypass these checks.
-
-**Why** — In example 3, one pair has identical amounts and timestamps but different currencies and emails. It stays unmatched. Another pair matches despite different FX rates.
-
-**If broken** — These defaults may pair unrelated records or miss valid matches. To change which fields must agree, edit `required_matches` in `config.json` and rebuild.
-
-### A6. Timestamp precision
-
-**Assumption** — Input timestamps and the reconciliation cutoff are UTC timestamps with no more than nine fractional digits.
-
-**Why** — Go represents timestamps to nanosecond precision. Within this limit, the engine can compare instants without losing fractional precision.
-
-**If broken** — Go truncates fractional digits after the ninth. A transaction just after the cutoff may be included, or distinct instants may compare equal.
-
-## Consequences
-- Every assumption is restated in the README, under the limits section.
-- A hidden scenario that breaks an assumption is a known limit to explain, not a bug to hunt.
+The caller must choose an output path distinct from every input. The CLI writes after reading the files and does not check for path collisions. Reusing an input path overwrites that file.

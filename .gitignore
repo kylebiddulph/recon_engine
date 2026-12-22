@@ -1,2 +1,8 @@
-recon
-recon.exe
+/recon
+/recon.exe
+/report.json
+/recon_engine.zip
+
+/TODO.md
+/AGENTS.md
+/CLAUDE.md

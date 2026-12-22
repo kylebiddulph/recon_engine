@@ -5,7 +5,6 @@ import (
 	"github.com/kylebiddulph/recon_engine/internal/model"
 )
 
-// ruleBasedMatcher allows amount and timestamp differences within configured limits.
 type ruleBasedMatcher struct {
 	settings config.Config
 }

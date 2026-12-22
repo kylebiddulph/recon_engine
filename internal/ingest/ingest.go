@@ -85,8 +85,6 @@ func parseRecord(header csvHeader, fields []string) (model.Record, error) {
 	}, nil
 }
 
-// parseExtendedFields parses the quantity, price and exchange rate.
-// Currency and party email pass through unchanged.
 func parseExtendedFields(header csvHeader, fields []string) (*model.Extended, error) {
 	quantityText := header.fieldValue(fields, "quantity")
 	quantity, err := strconv.ParseInt(quantityText, 10, 64)
