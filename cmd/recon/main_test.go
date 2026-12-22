@@ -11,56 +11,81 @@ import (
 	"github.com/google/go-cmp/cmp"
 )
 
-func TestRun(t *testing.T) {
-	binary := filepath.Join(t.TempDir(), "recon")
-	if output, err := exec.Command("go", "build", "-o", binary, ".").CombinedOutput(); err != nil {
-		t.Fatalf("build failed: %v\n%s", err, output)
+var reconExecutablePath string
+
+func TestMain(m *testing.M) {
+	directory, err := os.MkdirTemp("", "recon-test-")
+	if err != nil {
+		panic(err)
+	}
+	defer os.RemoveAll(directory)
+
+	reconExecutablePath = filepath.Join(directory, "recon")
+	build := exec.Command("go", "build", "-o", reconExecutablePath, ".")
+	build.Stderr = os.Stderr
+	if err := build.Run(); err != nil {
+		panic(err)
 	}
 
-	for _, directory := range fixtureDirectories(t) {
-		t.Run(filepath.Base(directory), func(t *testing.T) {
-			cutoff := readFile(t, filepath.Join(directory, "as_of.txt"))
-			command := runCommand(binary, directory, strings.TrimSpace(string(cutoff)), "report.json")
+	m.Run()
+}
+
+type fixture struct {
+	name      string
+	directory string
+	cutoff    string
+	expected  any
+}
+
+func TestRun(t *testing.T) {
+	fixtures := []fixture{
+		loadFixture(t, "example_1_basic"),
+		loadFixture(t, "example_2_with_manual"),
+		loadFixture(t, "example_3_multi_party_currency"),
+		loadFixture(t, "example_5_manual_priority"),
+		loadFixture(t, "example_6_exact_priority"),
+		loadFixture(t, "example_7_cutoff"),
+		loadFixture(t, "example_8_amount_tolerance"),
+		loadFixture(t, "example_9_timestamp_tolerance"),
+		loadFixture(t, "example_10_identity_mismatch"),
+		loadFixture(t, "example_11_candidate_contention"),
+		loadFixture(t, "example_13_manual_cutoff"),
+	}
+
+	for _, example := range fixtures {
+		t.Run(example.name, func(t *testing.T) {
+			command := runCommand(example.directory, example.cutoff, "report.json")
 			command.Dir = t.TempDir()
 			if diagnostics, err := command.CombinedOutput(); err != nil {
 				t.Fatalf("recon run failed: %v\n%s", err, diagnostics)
 			}
 
-			expected := readReport(t, filepath.Join(directory, "expected_report.json"))
 			actual := readReport(t, filepath.Join(command.Dir, "report.json"))
-			if diff := cmp.Diff(expected, actual); diff != "" {
+			if diff := cmp.Diff(example.expected, actual); diff != "" {
 				t.Errorf("report mismatch (-expected +actual):\n%s", diff)
 			}
 		})
 	}
-
-	t.Run("errors_across_files", func(t *testing.T) {
-		checkErrorsAcrossFiles(t, binary)
-	})
 }
 
-func fixtureDirectories(t *testing.T) []string {
+func loadFixture(t *testing.T, name string) fixture {
 	t.Helper()
-	root, err := filepath.Abs("../../testdata/examples")
-	if err != nil {
-		t.Fatal(err)
-	}
-	entries, err := os.ReadDir(root)
+	directory, err := filepath.Abs(filepath.Join("../../testdata/examples", name))
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	var directories []string
-	for _, entry := range entries {
-		if entry.IsDir() {
-			directories = append(directories, filepath.Join(root, entry.Name()))
-		}
+	cutoff := readFile(t, filepath.Join(directory, "as_of.txt"))
+	return fixture{
+		name:      name,
+		directory: directory,
+		cutoff:    strings.TrimSpace(string(cutoff)),
+		expected:  readReport(t, filepath.Join(directory, "expected_report.json")),
 	}
-	return directories
 }
 
-func runCommand(binary, directory, cutoff, output string) *exec.Cmd {
-	return exec.Command(binary, "run",
+func runCommand(directory, cutoff, output string) *exec.Cmd {
+	return exec.Command(reconExecutablePath, "run",
 		"--ours", filepath.Join(directory, "ours.csv"),
 		"--theirs", filepath.Join(directory, "theirs.csv"),
 		"--manual", filepath.Join(directory, "manual.csv"),
@@ -86,29 +111,12 @@ func readReport(t *testing.T, path string) any {
 	return document
 }
 
-func checkErrorsAcrossFiles(t *testing.T, binary string) {
-	t.Helper()
-	directory := t.TempDir()
-	oursPath := filepath.Join(directory, "ours.csv")
-	theirsPath := filepath.Join(directory, "theirs.csv")
-	manualPath := filepath.Join(directory, "manual.csv")
-	files := map[string]string{
-		oursPath:   "id,memo\na,coffee\n",
-		theirsPath: "id,amount,timestamp,memo\nb,abc,bad,coffee\nc,2.00,bad,tea\n",
-		manualPath: "ours_id,theirs_id\na,\n",
-	}
-	for path, contents := range files {
-		if err := os.WriteFile(path, []byte(contents), 0600); err != nil {
-			t.Fatal(err)
-		}
-	}
+func TestInvalidInput(t *testing.T) {
+	reportPath := filepath.Join(t.TempDir(), "report.json")
+	command := runCommand(".", "2026-04-01T12:00:00Z", reportPath)
+	command.Dir = "../../testdata/invalid_input"
 
-	reportPath := filepath.Join(directory, "report.json")
-	command := runCommand(binary, directory, "2026-04-01T12:00:00Z", reportPath)
-	command.Dir = directory
-	var diagnostics strings.Builder
-	command.Stderr = &diagnostics
-	err := command.Run()
+	_, err := command.Output()
 	exitError, ok := err.(*exec.ExitError)
 	if !ok || exitError.ExitCode() != 1 {
 		t.Fatalf("expected validation failure with exit code 1, got %v", err)
@@ -117,19 +125,8 @@ func checkErrorsAcrossFiles(t *testing.T, binary string) {
 		t.Fatalf("expected no report, got %v", err)
 	}
 
-	expected := []string{
-		oursPath + ": missing column",
-		theirsPath + ": line 2: amount:",
-		theirsPath + ": line 3: timestamp:",
-		manualPath + ": line 2: theirs_id is empty",
-	}
-	lines := strings.Split(strings.TrimSpace(diagnostics.String()), "\n")
-	if len(lines) != len(expected) {
-		t.Fatalf("expected %d errors, got %s", len(expected), diagnostics.String())
-	}
-	for index, prefix := range expected {
-		if !strings.HasPrefix(lines[index], prefix) {
-			t.Errorf("expected %q, got %q", prefix, lines[index])
-		}
+	expected := readFile(t, filepath.Join(command.Dir, "expected_errors.txt"))
+	if diff := cmp.Diff(string(expected), string(exitError.Stderr)); diff != "" {
+		t.Errorf("diagnostics mismatch (-expected +actual):\n%s", diff)
 	}
 }

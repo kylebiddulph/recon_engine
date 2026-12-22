@@ -1,0 +1,4 @@
+ours.csv: missing column "amount"
+theirs.csv: line 2: amount: "abc": not a decimal number
+theirs.csv: line 3: timestamp: "bad" is not a valid RFC 3339 timestamp
+manual.csv: line 2: theirs_id is empty
