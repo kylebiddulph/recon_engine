@@ -19,6 +19,8 @@ example=testdata/examples/example_1_basic
 
 I kept CSV parsing and JSON reporting separate so I could test matching in memory. Exact decimals avoid rounding errors in financial comparisons. Embedding the matching rules lets the CLI run from any directory without a config file.
 
+I prioritised the CLI and deterministic matching over a web UI and optional fuzzy matching within the time budget.
+
 ## With another day
 
 I’d test failed writes and ambiguous matches with reordered inputs, then benchmark larger files before deciding whether to index candidates.
